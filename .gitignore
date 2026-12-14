@@ -10,5 +10,7 @@
 .cxx
 *.jks
 *.keystore
+*.p12
+keystore.properties
 .env
 voice_work/
