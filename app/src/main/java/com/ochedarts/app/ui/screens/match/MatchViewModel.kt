@@ -10,6 +10,7 @@ import com.ochedarts.app.domain.caller.CallerEvent
 import com.ochedarts.app.domain.engine.CheckoutCalculator
 import com.ochedarts.app.domain.engine.DartEngine
 import com.ochedarts.app.domain.engine.ScoreEvaluation
+import com.ochedarts.app.domain.engine.VisitOutcome
 import com.ochedarts.app.domain.model.Dart
 import com.ochedarts.app.domain.model.MatchState
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,33 +18,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-sealed class PendingPrompt {
-    data class CheckoutDetails(
-        val checkoutScore: Int,
-        val minDarts: Int
-    ) : PendingPrompt()
-
-    data class MissedDoubleAttempts(
-        val enteredScore: Int,
-        val remainingBefore: Int,
-        val remainingAfter: Int,
-        val isBust: Boolean
-    ) : PendingPrompt()
-}
-
-data class MatchUiState(
-    val matchState: MatchState? = null,
-    val keypadMode: KeypadMode = KeypadMode.TURN_SCORE,
-    val inputBuffer: String = "",
-    val remainingInputMode: Boolean = false,
-    val pendingDarts: List<Dart> = emptyList(),
-    val selectedMultiplier: Int = 1, // 1=Single, 2=Double, 3=Triple
-    val pendingPrompt: PendingPrompt? = null,
-    val bannerMessage: String? = null,
-    val bannerIsError: Boolean = false,
-    val matchCompletedId: Long? = null
-)
 
 class MatchViewModel(
     private val matchId: Long,
@@ -75,8 +49,12 @@ class MatchViewModel(
         }
     }
 
+    private inline fun updateInput(transform: (MatchUiState) -> MatchUiState) {
+        _uiState.update { if (it.isSaving) it else transform(it) }
+    }
+
     fun toggleKeypadMode() {
-        _uiState.update {
+        updateInput {
             val next = if (it.keypadMode == KeypadMode.TURN_SCORE) KeypadMode.PER_DART else KeypadMode.TURN_SCORE
             it.copy(
                 keypadMode = next,
@@ -93,7 +71,7 @@ class MatchViewModel(
         val current = settingsRepo.settings.value.callerMode
         val next = if (current == CallerMode.OFF) CallerMode.VOICE_PACK_GEORGE else CallerMode.OFF
         settingsRepo.setCallerMode(next)
-        _uiState.update {
+        updateInput {
             it.copy(
                 bannerMessage = if (next == CallerMode.OFF) "Caller muted" else "Tournament caller on",
                 bannerIsError = false
@@ -105,29 +83,28 @@ class MatchViewModel(
         val current = _uiState.value.matchState ?: return
         if (!current.canSwitchStarter) return
         val updated = DartEngine.switchStarter(current)
-        _uiState.update { it.copy(matchState = updated, bannerMessage = "${updated.activePlayer.player.name} throws first", bannerIsError = false) }
-        viewModelScope.launch {
-            repository.persistStarterChange(updated)
+        saveChange({ repository.persistStarterChange(updated) }) {
+            savedMatchState(updated, "${updated.activePlayer.player.name} throws first")
         }
     }
 
     // --- Turn Score Keypad ---
 
     fun onDigitPressed(digit: Int) {
-        _uiState.update { state ->
-            if (state.inputBuffer.length >= 3) return@update state
+        updateInput { state ->
+            if (state.inputBuffer.length >= 3) return@updateInput state
             val next = if (state.inputBuffer == "0") digit.toString() else state.inputBuffer + digit
-            val numeric = next.toIntOrNull() ?: return@update state
+            val numeric = next.toIntOrNull() ?: return@updateInput state
             val maxAllowed = if (state.remainingInputMode) {
                 state.matchState?.activePlayer?.remaining ?: 501
             } else 180
-            if (numeric > maxAllowed) return@update state
+            if (numeric > maxAllowed) return@updateInput state
             state.copy(inputBuffer = next, bannerMessage = null)
         }
     }
 
     fun onClearOrBackspace() {
-        _uiState.update { state ->
+        updateInput { state ->
             if (state.inputBuffer.isNotEmpty()) {
                 state.copy(inputBuffer = state.inputBuffer.dropLast(1), bannerMessage = null)
             } else if (state.remainingInputMode) {
@@ -139,49 +116,41 @@ class MatchViewModel(
     }
 
     fun onClearAll() {
-        _uiState.update { it.copy(inputBuffer = "", remainingInputMode = false, bannerMessage = null) }
+        updateInput { it.copy(inputBuffer = "", remainingInputMode = false, bannerMessage = null) }
     }
 
     fun toggleRemainingMode() {
-        _uiState.update { it.copy(remainingInputMode = !it.remainingInputMode, bannerMessage = null) }
+        updateInput { it.copy(remainingInputMode = !it.remainingInputMode, bannerMessage = null) }
     }
 
-    fun onQuickScore(score: Int) {
+    fun onQuickScore(score: Int) = submitInput(score)
+
+    fun onSubmitTurnInput() {
+        val input = _uiState.value.inputBuffer
+        if (input.isEmpty()) {
+            handleTurnScoreSubmission(0)
+        } else {
+            input.toIntOrNull()?.let(::submitInput)
+        }
+    }
+
+    private fun submitInput(value: Int) {
         val ui = _uiState.value
         val state = ui.matchState ?: return
-        if (ui.remainingInputMode) {
-            val turnScore = DartEngine.remainingToTurnScore(state.activePlayer.remaining, score)
-            if (turnScore == null) {
-                showError("Invalid remaining score ($score)")
-            } else {
-                handleTurnScoreSubmission(turnScore)
-            }
+        val score = if (ui.remainingInputMode) {
+            DartEngine.remainingToTurnScore(state.activePlayer.remaining, value)
+        } else {
+            value
+        }
+        if (score == null) {
+            showError("Cannot reach $value remaining in one visit")
         } else {
             handleTurnScoreSubmission(score)
         }
     }
 
-    fun onSubmitTurnInput() {
-        val ui = _uiState.value
-        val state = ui.matchState ?: return
-        if (ui.inputBuffer.isEmpty()) {
-            // "No Score" -> 0
-            handleTurnScoreSubmission(0)
-            return
-        }
-        val value = ui.inputBuffer.toIntOrNull() ?: return
-        val score = if (ui.remainingInputMode) {
-            DartEngine.remainingToTurnScore(state.activePlayer.remaining, value)
-                ?: run {
-                    showError("Cannot reach $value remaining in 1 visit")
-                    return
-                }
-        } else value
-
-        handleTurnScoreSubmission(score)
-    }
-
     private fun handleTurnScoreSubmission(score: Int) {
+        if (_uiState.value.isSaving) return
         val state = _uiState.value.matchState ?: return
         when (val eval = DartEngine.evaluateTurnScore(state, score)) {
             is ScoreEvaluation.Invalid -> showError(eval.reason)
@@ -191,7 +160,7 @@ class MatchViewModel(
                         state.activePlayer.remaining,
                         state.config.outRule
                     )
-                    _uiState.update {
+                    updateInput {
                         it.copy(
                             inputBuffer = "",
                             remainingInputMode = false,
@@ -209,7 +178,7 @@ class MatchViewModel(
                         outRule = state.config.outRule
                     )
                 ) {
-                    _uiState.update {
+                    updateInput {
                         it.copy(
                             inputBuffer = "",
                             remainingInputMode = false,
@@ -230,7 +199,7 @@ class MatchViewModel(
 
     fun confirmCheckoutPrompt(dartsThrown: Int, dartsAtDouble: Int) {
         val prompt = _uiState.value.pendingPrompt as? PendingPrompt.CheckoutDetails ?: return
-        _uiState.update { it.copy(pendingPrompt = null) }
+        updateInput { it.copy(pendingPrompt = null) }
         commitVisit(
             enteredScore = prompt.checkoutScore,
             dartsThrown = dartsThrown,
@@ -241,7 +210,7 @@ class MatchViewModel(
 
     fun confirmMissedDoublePrompt(dartsAtDouble: Int) {
         val prompt = _uiState.value.pendingPrompt as? PendingPrompt.MissedDoubleAttempts ?: return
-        _uiState.update { it.copy(pendingPrompt = null) }
+        updateInput { it.copy(pendingPrompt = null) }
         commitVisit(
             enteredScore = prompt.enteredScore,
             dartsThrown = 3,
@@ -251,17 +220,18 @@ class MatchViewModel(
     }
 
     fun dismissPrompt() {
-        _uiState.update { it.copy(pendingPrompt = null) }
+        updateInput { it.copy(pendingPrompt = null) }
     }
 
     // --- Per-Dart (S/D/T) Keypad ---
 
     fun selectMultiplier(multiplier: Int) {
-        _uiState.update { it.copy(selectedMultiplier = multiplier.coerceIn(1, 3)) }
+        updateInput { it.copy(selectedMultiplier = multiplier.coerceIn(1, 3)) }
     }
 
     fun onDartSelected(dart: Dart) {
         val ui = _uiState.value
+        if (ui.isSaving) return
         val state = ui.matchState ?: return
         if (ui.pendingDarts.size >= 3 || state.isFinished) return
 
@@ -280,7 +250,7 @@ class MatchViewModel(
                         darts = nextDarts
                     )
                 } else {
-                    _uiState.update {
+                    updateInput {
                         it.copy(
                             pendingDarts = nextDarts,
                             selectedMultiplier = 1,
@@ -293,7 +263,7 @@ class MatchViewModel(
     }
 
     fun onUndoPendingDart() {
-        _uiState.update { state ->
+        updateInput { state ->
             if (state.pendingDarts.isNotEmpty()) {
                 state.copy(pendingDarts = state.pendingDarts.dropLast(1), bannerMessage = null)
             } else state
@@ -302,6 +272,7 @@ class MatchViewModel(
 
     fun onSubmitPendingDartsEarly() {
         val ui = _uiState.value
+        if (ui.isSaving) return
         val state = ui.matchState ?: return
         val darts = ui.pendingDarts.ifEmpty { listOf(Dart.MISS, Dart.MISS, Dart.MISS) }
         val (eval, dartsAtDouble) = DartEngine.evaluateDarts(state, darts)
@@ -335,9 +306,15 @@ class MatchViewModel(
             return
         }
 
-        val actingPlayerName = current.activePlayer.player.name
+        saveChange({ repository.persistVisit(outcome.newState, outcome.visit) }) {
+            val banner = announceVisit(outcome, current.activePlayer.player.name)
+            savedMatchState(outcome.newState, banner, outcome.visit.isBust)
+        }
+    }
+
+    private fun announceVisit(outcome: VisitOutcome, actingPlayerName: String): String? {
         val caller = container.currentCaller()
-        val banner: String? = when {
+        return when {
             outcome.matchWon -> {
                 caller.announce(CallerEvent.MatchWon(actingPlayerName, outcome.visit.score))
                 "Match won by $actingPlayerName!"
@@ -363,28 +340,11 @@ class MatchViewModel(
                 null
             }
         }
-
-        _uiState.update {
-            it.copy(
-                matchState = outcome.newState,
-                inputBuffer = "",
-                remainingInputMode = false,
-                pendingDarts = emptyList(),
-                selectedMultiplier = 1,
-                pendingPrompt = null,
-                bannerMessage = banner,
-                bannerIsError = outcome.visit.isBust,
-                matchCompletedId = if (outcome.matchWon) outcome.newState.matchId else null
-            )
-        }
-
-        viewModelScope.launch {
-            repository.persistVisit(outcome.newState, outcome.visit)
-        }
     }
 
     fun undoLastVisit() {
         val ui = _uiState.value
+        if (ui.isSaving) return
         if (ui.pendingDarts.isNotEmpty()) {
             onUndoPendingDart()
             return
@@ -393,22 +353,28 @@ class MatchViewModel(
         if (current.visits.isEmpty()) return
 
         val restored = DartEngine.undoLastVisit(current)
-        _uiState.update {
-            it.copy(
-                matchState = restored,
-                inputBuffer = "",
-                remainingInputMode = false,
-                pendingDarts = emptyList(),
-                pendingPrompt = null,
-                bannerMessage = "Undid last visit",
-                bannerIsError = false,
-                matchCompletedId = null
-            )
-        }
-        viewModelScope.launch {
-            repository.persistUndo(restored)
+        saveChange({ repository.persistUndo(restored) }) {
+            savedMatchState(restored, "Undid last visit")
         }
     }
+
+    private fun saveChange(write: suspend () -> Unit, onSaved: () -> MatchUiState) {
+        viewModelScope.launch {
+            _uiState.saveMatchChange(write, onSaved)
+        }
+    }
+
+    private fun savedMatchState(
+        state: MatchState,
+        banner: String?,
+        isError: Boolean = false
+    ) = MatchUiState(
+        matchState = state,
+        keypadMode = _uiState.value.keypadMode,
+        bannerMessage = banner,
+        bannerIsError = isError,
+        matchCompletedId = state.matchId.takeIf { state.isFinished }
+    )
 
     fun clearCompletedFlag() {
         _uiState.update { it.copy(matchCompletedId = null) }

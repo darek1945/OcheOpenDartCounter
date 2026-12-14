@@ -88,12 +88,11 @@ object DartEngine {
         if (!isValidTurnScore(rawScore)) return ScoreEvaluation.Invalid("Impossible 3-dart score: $rawScore")
 
         val active = state.activePlayer
-        // Double-In check on unopened player:
-        if (!active.hasOpened && rawScore > 0) {
-            // Minimum valid Double-In score is 2 (D1); max is 170 (Bull + T20 + T20)
-            if (rawScore == 1 || rawScore > 170) {
-                return ScoreEvaluation.Invalid("Double-In requires opening on a double (2–170)")
-            }
+        // Reversing a legal opening gives a legal double finish with the same total.
+        if (!active.hasOpened && rawScore > 0 &&
+            !CheckoutCalculator.isCheckoutPossible(rawScore, OutRule.DOUBLE_OUT)
+        ) {
+            return ScoreEvaluation.Invalid("Cannot open with $rawScore in Double In")
         }
 
         val after = active.remaining - rawScore
@@ -246,6 +245,12 @@ object DartEngine {
     fun isOneDartDoubleFinish(remaining: Int): Boolean =
         remaining == 50 || (remaining in 2..40 && remaining % 2 == 0)
 
+    fun previewRemaining(state: MatchState, pendingDarts: List<Dart>): Int {
+        if (pendingDarts.isEmpty()) return state.activePlayer.remaining
+        val evaluation = evaluateDarts(state, pendingDarts).first
+        return (evaluation as? ScoreEvaluation.Valid)?.remainingAfter ?: state.activePlayer.remaining
+    }
+
     /**
      * Returns true if a non-finishing visit in Turn-Score mode could reasonably have included
      * attempts at a double (used to optionally prompt "Darts at double?" in Turn mode).
@@ -311,18 +316,25 @@ object DartEngine {
             timestamp = timestamp
         )
 
-        val updatedVisits = state.visits + visit
-        val openedNow = active.hasOpened || (!valid.isBust && valid.score > 0)
+        return applyVisit(state, visit)
+    }
 
-        if (!valid.isCheckout) {
+    // Stored visits already contain the adjudicated result, even for older rule versions.
+    private fun applyVisit(state: MatchState, visit: Visit): VisitOutcome {
+        val pIdx = state.currentPlayerIndex
+        val active = state.activePlayer
+        val updatedVisits = state.visits + visit
+        val openedNow = active.hasOpened || (!visit.isBust && visit.score > 0)
+
+        if (!visit.isCheckout) {
             val updatedPlayers = state.players.mapIndexed { idx, p ->
                 if (idx == pIdx) {
                     p.copy(
-                        remaining = valid.remainingAfter,
+                        remaining = visit.remainingAfter,
                         hasOpened = openedNow,
-                        dartsInCurrentLeg = p.dartsInCurrentLeg + clampedDartsThrown,
-                        lastVisitScore = if (valid.isBust) 0 else valid.score,
-                        lastVisitWasBust = valid.isBust
+                        dartsInCurrentLeg = p.dartsInCurrentLeg + visit.dartsThrown,
+                        lastVisitScore = if (visit.isBust) 0 else visit.score,
+                        lastVisitWasBust = visit.isBust
                     )
                 } else p
             }
@@ -350,8 +362,8 @@ object DartEngine {
                         legsWonInSet = newLegsInSet,
                         totalLegsWon = newTotalLegs,
                         hasOpened = true,
-                        dartsInCurrentLeg = p.dartsInCurrentLeg + clampedDartsThrown,
-                        lastVisitScore = valid.score,
+                        dartsInCurrentLeg = p.dartsInCurrentLeg + visit.dartsThrown,
+                        lastVisitScore = visit.score,
                         lastVisitWasBust = false
                     )
                 } else p
@@ -437,18 +449,8 @@ object DartEngine {
             player2 = player2,
             startingPlayerIndex = startingPlayerIndex
         )
-        for (v in visits.sortedBy { it.visitIndex }) {
-            val outcome = submitVisit(
-                state = state,
-                enteredScore = v.enteredScore,
-                dartsThrown = v.dartsThrown,
-                dartsAtDouble = v.dartsAtDouble,
-                darts = v.darts,
-                timestamp = v.timestamp
-            )
-            if (outcome != null) {
-                state = outcome.newState
-            }
+        for (visit in visits.sortedBy { it.visitIndex }) {
+            state = applyVisit(state, visit).newState
         }
         return state
     }
