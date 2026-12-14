@@ -507,7 +507,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["pilot", "full"], default="pilot")
     parser.add_argument("--voice", default="george")
-    parser.add_argument("--pack", default="pdc_george")
+    parser.add_argument("--pack", default="tournament_george")
     args = parser.parse_args()
 
     if args.mode == "pilot":

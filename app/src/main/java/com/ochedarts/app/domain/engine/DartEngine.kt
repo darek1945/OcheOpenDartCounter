@@ -24,7 +24,7 @@ data class VisitOutcome(
 /**
  * Pure, deterministic 1v1 Darts rules engine (301 / 501).
  * Handles Straight/Double In, Straight/Double Out, Sets & Legs, First To / Best Of,
- * PDC starter alternation, per-turn and per-dart submission, full Undo, and replay from DB.
+ * standard tournament starter alternation, per-turn and per-dart submission, full Undo, and replay from DB.
  */
 object DartEngine {
 
@@ -364,7 +364,7 @@ object DartEngine {
             return VisitOutcome(nextState, visit, legWon = true, setWon = setWon, matchWon = true)
         }
 
-        // Start next leg (and possibly next set) with official PDC starter alternation
+        // Start next leg (and possibly next set) with standard tournament starter alternation
         val nextSetNumber = if (setWon) state.currentSetNumber + 1 else state.currentSetNumber
         val nextLegNumber = if (setWon) 1 else state.currentLegNumber + 1
         val nextSetStarter = if (setWon) 1 - state.setStarterIndex else state.setStarterIndex

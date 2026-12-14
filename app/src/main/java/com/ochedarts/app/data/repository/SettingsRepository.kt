@@ -11,7 +11,7 @@ enum class KeypadMode(val label: String) {
 }
 
 enum class CallerMode(val id: String, val label: String) {
-    VOICE_PACK_GEORGE("voice_pack_pdc_george", "Tournament Voice"),
+    VOICE_PACK_GEORGE("voice_pack_tournament_george", "Tournament Voice"),
     ANDROID_TTS("android_tts", "System TTS"),
     OFF("silent", "Off (Silent)")
 }

@@ -12,7 +12,7 @@ import java.util.Locale
  */
 class VoicePackScoreCaller(
     private val context: Context,
-    private val packId: String = "pdc_george",
+    private val packId: String = "tournament_george",
     override val displayName: String = "Tournament Caller"
 ) : ScoreCaller {
 

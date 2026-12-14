@@ -3,7 +3,7 @@ package com.ochedarts.app.domain.engine
 import com.ochedarts.app.domain.model.OutRule
 
 /**
- * Official PDC-style Double-Out checkout guide (2..170) and Straight-Out helper,
+ * Standard tournament Double-Out checkout guide (2..170) and Straight-Out helper,
  * plus exact dart-count validation for checkout prompts.
  */
 object CheckoutCalculator {
@@ -111,7 +111,7 @@ object CheckoutCalculator {
         return null
     }
 
-    // Standard PDC / Pro Double-Out Checkout Chart (2..170)
+    // Standard Tournament / Pro Double-Out Checkout Chart (2..170)
     private val DOUBLE_OUT_CHART: Map<Int, List<String>> = mapOf(
         170 to listOf("T20", "T20", "BULL"),
         167 to listOf("T20", "T19", "BULL"),

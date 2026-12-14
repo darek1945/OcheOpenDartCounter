@@ -21,7 +21,7 @@ class AppContainer(private val application: Application) {
 
     private var ttsCaller: AndroidTtsScoreCaller? = null
     private val voicePackCaller: VoicePackScoreCaller by lazy {
-        VoicePackScoreCaller(application, packId = "pdc_george", displayName = "Tournament Caller (George)")
+        VoicePackScoreCaller(application, packId = "tournament_george", displayName = "Tournament Caller (George)")
     }
     private val noOpCaller = NoOpScoreCaller()
 
