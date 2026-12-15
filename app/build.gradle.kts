@@ -29,7 +29,7 @@ val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
 
 val resolvedVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
     ?: System.getenv("VERSION_CODE")?.toIntOrNull()
-    ?: 1
+    ?: 2
 
 val resolvedVersionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
     ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
@@ -37,12 +37,12 @@ val resolvedVersionName = (project.findProperty("versionName") as? String)?.take
 
 android {
     namespace = "com.ochedarts.app"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ochedarts.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = resolvedVersionCode
         versionName = resolvedVersionName
 
@@ -64,6 +64,9 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            ndk {
+                debugSymbolLevel = "FULL"
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
