@@ -26,7 +26,7 @@ internal fun CheckoutDetailsSheet(
     onConfirm: (dartsUsed: Int, dartsAtDouble: Int) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var selectedDarts by remember(checkoutScore) { mutableIntStateOf(minDarts.coerceIn(1, 3)) }
+    var selectedDarts by remember(checkoutScore) { mutableIntStateOf(3) }
     var selectedDoubles by remember(checkoutScore) { mutableIntStateOf(if (isDoubleOut) 1 else 0) }
 
     ModalBottomSheet(

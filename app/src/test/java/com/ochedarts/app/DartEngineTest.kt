@@ -110,6 +110,26 @@ class DartEngineTest {
     }
 
     @Test
+    fun currentLegAverageResetsEachLegWhileMatchAverageCumulates() {
+        val config = GameConfig(GameType.X301, format = MatchFormat.FIRST_TO, setsCount = 1, legsCount = 2)
+        var state = DartEngine.createNewMatch(config = config, player1 = p1, player2 = p2, startingPlayerIndex = 0)
+        // Leg 1: P1 wins in 6 darts (180 + 121 -> avg 150.5)
+        state = DartEngine.submitVisit(state, 180)!!.newState
+        state = DartEngine.submitVisit(state, 60)!!.newState
+        state = DartEngine.submitVisit(state, 121, dartsThrown = 3, dartsAtDouble = 1)!!.newState
+
+        // Start of Leg 2: Leg avg is 0.0 for both, Match avg preserves Leg 1
+        assertEquals(0.0, StatsCalculator.calculateCurrentLegAverage(state.visits, 0, state.currentSetNumber, state.currentLegNumber), 0.01)
+        assertEquals(150.5, StatsCalculator.calculateLiveAverage(state.visits, 0), 0.01)
+
+        // Leg 2: P2 starts with 45, P1 throws 21 -> P1's Leg avg MUST be 21.0, Match avg = (322/9)*3 = 107.33
+        state = DartEngine.submitVisit(state, 45)!!.newState
+        state = DartEngine.submitVisit(state, 21)!!.newState
+        assertEquals(21.0, StatsCalculator.calculateCurrentLegAverage(state.visits, 0, state.currentSetNumber, state.currentLegNumber), 0.01)
+        assertEquals(107.33, StatsCalculator.calculateLiveAverage(state.visits, 0), 0.05)
+    }
+
+    @Test
     fun perDartModeDetectsNonDoubleCheckoutAsBustAndCountsDoubleAttempts() {
         var state = DartEngine.createNewMatch(
             config = GameConfig(GameType.X301, InRule.STRAIGHT_IN, OutRule.DOUBLE_OUT, MatchFormat.FIRST_TO, 1, 1),

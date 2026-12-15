@@ -134,8 +134,13 @@ fun MatchScreen(
         ) {
             state.players.forEachIndexed { idx, board ->
                 val isActive = idx == state.currentPlayerIndex && !state.isFinished
-                val avg = StatsCalculator.calculateLiveAverage(state.visits, idx)
-                val first9 = StatsCalculator.calculateFirstNineAverage(state.visits, idx)
+                val matchAvg = StatsCalculator.calculateLiveAverage(state.visits, idx)
+                val legAvg = StatsCalculator.calculateCurrentLegAverage(
+                    visits = state.visits,
+                    playerIndex = idx,
+                    setNumber = state.currentSetNumber,
+                    legNumber = state.currentLegNumber
+                )
                 val displayScore = if (isActive && ui.keypadMode == KeypadMode.PER_DART && ui.pendingDarts.isNotEmpty()) {
                     activeRemainingLive
                 } else {
@@ -146,8 +151,8 @@ fun MatchScreen(
                     displayScore = displayScore,
                     isActive = isActive,
                     isLegStarter = idx == state.legStarterIndex,
-                    avg = avg,
-                    firstNine = first9,
+                    matchAvg = matchAvg,
+                    legAvg = legAvg,
                     modifier = Modifier.weight(1f)
                 )
             }

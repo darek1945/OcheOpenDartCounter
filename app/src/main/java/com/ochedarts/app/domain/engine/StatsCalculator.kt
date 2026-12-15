@@ -18,6 +18,23 @@ object StatsCalculator {
         return (totalPoints.toDouble() / totalDarts.toDouble()) * 3.0
     }
 
+    fun calculateCurrentLegAverage(
+        visits: List<Visit>,
+        playerIndex: Int,
+        setNumber: Int,
+        legNumber: Int
+    ): Double {
+        val legVisits = visits.filter {
+            it.playerIndex == playerIndex &&
+                it.setNumber == setNumber &&
+                it.legNumber == legNumber
+        }
+        val totalDarts = legVisits.sumOf { it.dartsThrown }
+        if (totalDarts == 0) return 0.0
+        val totalPoints = legVisits.sumOf { if (it.isBust) 0 else it.score }
+        return (totalPoints.toDouble() / totalDarts.toDouble()) * 3.0
+    }
+
     fun calculateFirstNineAverage(visits: List<Visit>, playerIndex: Int): Double {
         val playerVisits = visits.filter { it.playerIndex == playerIndex }
         if (playerVisits.isEmpty()) return 0.0

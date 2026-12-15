@@ -135,8 +135,8 @@ internal fun PlayerScoreCard(
     displayScore: Int,
     isActive: Boolean,
     isLegStarter: Boolean,
-    avg: Double,
-    firstNine: Double,
+    matchAvg: Double,
+    legAvg: Double,
     modifier: Modifier = Modifier
 ) {
     val bgColor by animateColorAsState(
@@ -153,9 +153,9 @@ internal fun PlayerScoreCard(
             .clip(RoundedCornerShape(18.dp))
             .background(bgColor)
             .border(if (isActive) 2.dp else 1.dp, borderColor, RoundedCornerShape(18.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         // Name + Active Indicator
         Row(
@@ -200,23 +200,44 @@ internal fun PlayerScoreCard(
             maxLines = 1
         )
 
-        // Double-In indicator or Last Visit
+        // Match 3-dart Avg & Current Leg 3-dart Avg
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Avg ${formatAverage(avg)} / ${formatAverage(firstNine)}",
+                text = "Match ${formatAverage(matchAvg)}",
                 fontSize = 11.sp,
                 color = OcheColors.TextSecondary,
+                maxLines = 1
+            )
+            Text(
+                text = "Leg ${formatAverage(legAvg)}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isActive) OcheColors.Emerald else OcheColors.TextPrimary,
+                maxLines = 1
+            )
+        }
+
+        // Darts in current leg + Last Visit / Status
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${board.dartsInCurrentLeg} darts",
+                fontSize = 10.sp,
+                color = OcheColors.TextMuted,
                 maxLines = 1
             )
             val tagText = when {
                 !board.hasOpened -> "DBL IN"
                 board.lastVisitWasBust -> "BUST"
                 board.lastVisitScore != null -> "Last ${board.lastVisitScore}"
-                else -> "${board.dartsInCurrentLeg}d"
+                else -> "—"
             }
             val tagColor = when {
                 !board.hasOpened -> OcheColors.Amber
@@ -225,7 +246,7 @@ internal fun PlayerScoreCard(
             }
             Text(
                 text = tagText,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = tagColor,
                 maxLines = 1
