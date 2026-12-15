@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OcheDartCounter"
+rootProject.name = "BbqqDarts"
 include(":app")

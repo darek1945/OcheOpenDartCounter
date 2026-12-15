@@ -1,2 +1,2 @@
 # Keep Room entities & DAOs
--keep class com.ochedarts.app.data.local.** { *; }
+-keep class pl.bbqq.darts.data.local.** { *; }

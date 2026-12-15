@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate emotional tournament darts caller voice packs for Oche via OpenRouter.
+"""Generate emotional tournament darts caller voice packs for BBQQ Darts via OpenRouter.
 
 Uses:
 - OpenRouter `elevenlabs/eleven-v4` for expressive British announcer speech

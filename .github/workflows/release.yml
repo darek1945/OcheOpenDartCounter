@@ -97,18 +97,18 @@ jobs:
       - name: Rename release artifacts
         run: |
           mkdir -p release-artifacts
-          cp app/build/outputs/bundle/release/app-release.aab "release-artifacts/oche-${{ steps.meta.outputs.version_name }}.aab"
+          cp app/build/outputs/bundle/release/app-release.aab "release-artifacts/bbqq-darts-${{ steps.meta.outputs.version_name }}.aab"
           if [[ -f app/build/outputs/apk/release/app-release.apk ]]; then
-            cp app/build/outputs/apk/release/app-release.apk "release-artifacts/oche-${{ steps.meta.outputs.version_name }}.apk"
+            cp app/build/outputs/apk/release/app-release.apk "release-artifacts/bbqq-darts-${{ steps.meta.outputs.version_name }}.apk"
           elif [[ -f app/build/outputs/apk/release/app-release-unsigned.apk ]]; then
-            cp app/build/outputs/apk/release/app-release-unsigned.apk "release-artifacts/oche-${{ steps.meta.outputs.version_name }}-unsigned.apk"
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "release-artifacts/bbqq-darts-${{ steps.meta.outputs.version_name }}-unsigned.apk"
           fi
           ls -lh release-artifacts/
 
       - name: Upload build artifacts to workflow run
         uses: actions/upload-artifact@v4
         with:
-          name: oche-${{ steps.meta.outputs.version_name }}
+          name: bbqq-darts-${{ steps.meta.outputs.version_name }}
           path: release-artifacts/*
           retention-days: 30
 
@@ -117,7 +117,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.ochedarts.app
+          packageName: pl.bbqq.darts
           releaseFiles: release-artifacts/*.aab
           track: ${{ steps.meta.outputs.play_track }}
           status: completed
@@ -129,7 +129,7 @@ jobs:
         with:
           files: release-artifacts/*
           generate_release_notes: true
-          name: "Oche v${{ steps.meta.outputs.version_name }}"
+          name: "BBQQ Darts v${{ steps.meta.outputs.version_name }}"
 
       - name: Cleanup keystore
         if: always()

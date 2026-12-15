@@ -29,18 +29,18 @@ val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() &&
 
 val resolvedVersionCode = (project.findProperty("versionCode") as? String)?.toIntOrNull()
     ?: System.getenv("VERSION_CODE")?.toIntOrNull()
-    ?: 2
+    ?: 1
 
 val resolvedVersionName = (project.findProperty("versionName") as? String)?.takeIf { it.isNotBlank() }
     ?: System.getenv("VERSION_NAME")?.takeIf { it.isNotBlank() }
     ?: "1.0.0"
 
 android {
-    namespace = "com.ochedarts.app"
+    namespace = "pl.bbqq.darts"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.ochedarts.app"
+        applicationId = "pl.bbqq.darts"
         minSdk = 26
         targetSdk = 36
         versionCode = resolvedVersionCode

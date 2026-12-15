@@ -1,6 +1,6 @@
 # Release & Google Play Pipeline Guide
 
-Oche uses **Dual Push** (private Forgejo `git.bbqq.pl` + public GitHub `darek1945/OcheOpenDartCounter`) with **GitHub Actions** for automated testing, signed `.aab`/`.apk` builds, GitHub Releases, and Google Play uploads.
+BBQQ Darts uses **Dual Push** (private Forgejo `git.bbqq.pl` + public GitHub `darek1945/OcheOpenDartCounter`) with **GitHub Actions** for automated testing, signed `.aab`/`.apk` builds, GitHub Releases, and Google Play uploads.
 
 ---
 
@@ -53,14 +53,14 @@ In GitHub → **Settings → Secrets and variables → Actions → New repositor
 Google Play requires the **first** `.aab` to be uploaded manually through the web console:
 
 1. Create a Google Play Developer account (one-time \$25 fee).
-2. Create a new app: **Oche — Dart Counter** (`com.ochedarts.app`), Free, App, No ads.
+2. Create a new app: **BBQQ Darts** (`pl.bbqq.darts`), Free, App, No ads.
 3. Build your first signed bundle locally:
    ```bash
    ./gradlew bundleRelease
    # Output: app/build/outputs/bundle/release/app-release.aab
    ```
 4. Complete the Store Listing & App Content forms:
-   - **Privacy Policy URL:** host `privacy.html` on your `static-web` container (e.g. `https://bbqq.pl/oche/privacy.html`) stating zero data collection / 100% offline.
+   - **Privacy Policy URL:** host `privacy.html` on your `static-web` container (e.g. `https://bbqq.pl/darts/privacy.html`) stating zero data collection / 100% offline.
    - **Data Safety:** *"Does your app collect or share any of the required user data types?"* → **No**.
    - **Ads:** *"No, my app does not contain ads"*.
    - **Store graphics:** App icon `512×512 PNG`, Feature graphic `1024×500 PNG`, at least 2 phone screenshots.
@@ -71,8 +71,8 @@ Google Play requires the **first** `.aab` to be uploaded manually through the we
 ## 5. Connect Automated Google Play Uploads
 
 1. In **Google Cloud Console**, enable **Google Play Android Developer API**.
-2. Create a **Service Account** (e.g. `oche-play-publisher`) and download its JSON key.
-3. In **Google Play Console → Users and permissions → Invite new users**, invite the service account email with **Release to testing tracks** and **Release apps to production** permissions for **Oche**.
+2. Create a **Service Account** (e.g. `bbqq-play-publisher`) and download its JSON key.
+3. In **Google Play Console → Users and permissions → Invite new users**, invite the service account email with **Release to testing tracks** and **Release apps to production** permissions for **BBQQ Darts**.
 4. Paste the entire JSON file into the GitHub Secret `PLAY_SERVICE_ACCOUNT_JSON`.
 
 ---
